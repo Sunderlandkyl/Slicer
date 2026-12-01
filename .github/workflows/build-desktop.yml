@@ -94,8 +94,9 @@ env:
   SLICER_EXTRA_CMAKE_OPTIONS: ${{ inputs.extra-cmake-options }}
   # Reported to CDash when a group is given: the prerequisites, when they are
   # built, as a build of their own.
+  # (CTest drops a colon from the name of a build.)
   SLICER_CDASH_GROUP: ${{ inputs.cdash-group }}
-  SLICER_CDASH_BUILD_NAME: ${{ github.repository }}:${{ github.ref_name }}-${{ inputs.platform }}
+  SLICER_CDASH_BUILD_NAME: ${{ github.repository }}@${{ github.ref_name }}-${{ inputs.platform }}
 
 jobs:
   # The external projects of the superbuild (VTK, ITK, CTK, Python, DCMTK, ...),
@@ -111,7 +112,7 @@ jobs:
     permissions:
       contents: write
     env:
-      SLICER_CDASH_BUILD_NAME: ${{ github.repository }}:${{ github.ref_name }}-${{ inputs.platform }}-prerequisites
+      SLICER_CDASH_BUILD_NAME: ${{ github.repository }}@${{ github.ref_name }}-${{ inputs.platform }}-prerequisites
     steps:
       - name: Note start time
         shell: bash

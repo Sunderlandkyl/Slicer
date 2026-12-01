@@ -125,10 +125,11 @@ cdash() {
   local arg
   for arg in "$@"; do args+=("-D$arg"); done
   args+=(-S "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dashboard.cmake")
+  # -V: without it a dashboard script prints nothing, and the output of the
+  # build and the result of each test are what the log of the job is read for.
   if [ "$part" = "test" ]; then
-    CTEST_OUTPUT_ON_FAILURE=1 run_headless ctest "${args[@]}"
+    CTEST_OUTPUT_ON_FAILURE=1 run_headless ctest -V "${args[@]}"
   else
-    # -V: the output of the build is what the log of the job is read for.
     ctest -V "${args[@]}"
   fi
 }

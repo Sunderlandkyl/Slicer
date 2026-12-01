@@ -605,9 +605,9 @@ default, nothing is submitted.
 What is reported is the revision, the configuration, the build with its
 errors and warnings, and the tests, each submitted as soon as it is done, so
 that a build that fails shows up to where it got. A build of Slicer is named
-`<repository>:<branch>-<platform>`; its prerequisites, when they are built,
+`<repository>@<branch>-<platform>`; its prerequisites, when they are built,
 are a build of their own, `...-prerequisites`. A build of an extension is
-named `<extension>-<repository>:<branch>-<platform>`. The WebAssembly builds
+named `<extension>-<repository>@<branch>-<platform>`. The WebAssembly builds
 are not reported.
 
 The steps are the same ones, run through CTest by
