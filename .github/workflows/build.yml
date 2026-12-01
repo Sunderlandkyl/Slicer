@@ -43,6 +43,9 @@ on:
         description: "Build even if the nightly release already holds this commit"
         type: boolean
         default: false
+      cdash-group:
+        description: "Report the build to CDash, in this group (Experimental, ...); empty: not reported"
+        default: ""
 
 concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
@@ -183,6 +186,7 @@ jobs:
       prerequisites-release-title: Slicer nightly
       run-tests: ${{ needs.Setup.outputs.run-tests == 'true' }}
       test-exclude: ${{ vars.SLICER_CI_TEST_EXCLUDE }}
+      cdash-group: ${{ github.event.inputs.cdash-group || vars.SLICER_CDASH_GROUP }}
       # The nightly run publishes packages even when tests fail.
       fail-on-test-failures: ${{ github.event_name != 'schedule' && github.event.inputs.nightly != 'true' }}
       archive-build-trees: ${{ needs.Setup.outputs.publish == 'true' }}

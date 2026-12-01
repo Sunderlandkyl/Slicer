@@ -103,6 +103,36 @@ native_git() {
     | head -n 1 | sed 's#\\#/#g'
 }
 
+# A build is reported to CDash when SLICER_CDASH_GROUP names the group it
+# shows in: the configuration, the build (where CDASH_BUILD is set) and the
+# tests of the tree main chooses (CDASH_DIR), each run through CTest by
+# dashboard.cmake.
+#   SLICER_CDASH_BUILD_NAME   the name of the build on the dashboard
+#   SLICER_CDASH_URL          where to submit (default: the preview dashboard of Slicer)
+#   cdash <part> <source tree> [<variable>=<value>...]
+cdash() {
+  local part="$1" source="$2"; shift 2
+  local args=(
+    "-DPART=$part" "-DSOURCE_DIR=$source" "-DBINARY_DIR=$CDASH_DIR"
+    "-DSITE=${SLICER_CDASH_SITE:-github-actions}"
+    "-DBUILD_NAME=${SLICER_CDASH_BUILD_NAME:-$SLICER_PLATFORM-$SLICER_BUILD_TYPE}"
+    "-DGROUP=$SLICER_CDASH_GROUP"
+    "-DSUBMIT_URL=${SLICER_CDASH_URL:-https://slicer.cdash.org/submit.php?project=SlicerPreview}"
+  )
+  if [ "$SLICER_PLATFORM" = "windows" ]; then
+    args+=("-DCONFIG=$SLICER_BUILD_TYPE")
+  fi
+  local arg
+  for arg in "$@"; do args+=("-D$arg"); done
+  args+=(-S "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dashboard.cmake")
+  if [ "$part" = "test" ]; then
+    CTEST_OUTPUT_ON_FAILURE=1 run_headless ctest "${args[@]}"
+  else
+    # -V: the output of the build is what the log of the job is read for.
+    ctest -V "${args[@]}"
+  fi
+}
+
 # cmake --build <dir> with the configuration and the number of jobs.
 cmake_build() {
   local dir="$1"; shift
@@ -110,7 +140,11 @@ cmake_build() {
   if [ "$SLICER_PLATFORM" = "windows" ]; then
     args+=(--config "$SLICER_BUILD_TYPE")
   fi
-  cmake "${args[@]}" "$@"
+  if [ "$dir" = "${CDASH_DIR:-}" ] && [ -n "${CDASH_BUILD:-}" ]; then
+    cdash build "$CDASH_SOURCE" "BUILD_COMMAND=cmake ${args[*]} $*"
+  else
+    cmake "${args[@]}" "$@"
+  fi
 }
 
 # Show what CMake recorded about a failed configure, which is where the reason
@@ -171,7 +205,22 @@ run_tests() {
   fi
   local rc=0
   log "$title"
-  run_headless ctest "${args[@]}" || rc=$?
+  if [ -n "${CDASH_DIR:-}" ] && [ -d "$(bash_path "$CDASH_DIR")/Testing" ]; then
+    local repeat=""
+    case " $* " in *" until-pass:2 "*) repeat="UNTIL_PASS:2" ;; esac
+    cdash test "$CDASH_SOURCE" "TEST_DIR=$dir" \
+      "PARALLEL=${SLICER_CTEST_PARALLEL:-$SLICER_PARALLEL}" "TIMEOUT=${SLICER_CTEST_TIMEOUT:-900}" \
+      "JUNIT=$SLICER_OUTPUT_DIR/$junit" "EXCLUDE=${SLICER_CTEST_EXCLUDE:-}" "REPEAT=$repeat" || rc=$?
+    # The logs, where they are without CDash.
+    local logs; logs="$(bash_path "$CDASH_DIR")/Testing/Temporary"
+    mkdir -p "$(bash_path "$dir")/Testing/Temporary"
+    local name
+    for name in LastTest LastTestsFailed; do
+      cp -f "$logs/${name}_"*.log "$(bash_path "$dir")/Testing/Temporary/$name.log" 2>/dev/null || true
+    done
+  else
+    run_headless ctest "${args[@]}" || rc=$?
+  fi
   endlog
   return $rc
 }
@@ -189,6 +238,10 @@ cmake_configure() {
     MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' cmake "$@" || rc=$?
   else
     cmake "$@" || rc=$?
+  fi
+  # Reported whether it failed or not: a failure is what the report is for.
+  if [ "$dir" = "${CDASH_DIR:-}" ]; then
+    cdash configure "$CDASH_SOURCE" || true
   fi
   [ $rc -eq 0 ] || { endlog; dump_cmake_logs "$dir"; die "$message"; }
 }
@@ -363,7 +416,7 @@ cmd_configure() {
 # Build targets of the superbuild tree.
 cmd_build() {
   [ $# -gt 0 ] || die "build: missing target"
-  local targets=("$@")
+  local targets=("$@") CDASH_BUILD=1
   # The stamp files say which external projects completed, more reliably than
   # the build output, which carries ANSI escapes and carriage returns.
   _completed_projects() {
@@ -1074,7 +1127,7 @@ cmd_extension_configure() {
 cmd_extension_build() {
   ext_parallel_compile
   log "Build extension"
-  cmake_build "$(ext_build_dir)"
+  CDASH_BUILD=1 cmake_build "$(ext_build_dir)"
   endlog
 }
 
@@ -1168,6 +1221,12 @@ main() {
   case "$cmd" in ""|-h|--help|help) usage; return ;; esac
   local fn="cmd_${cmd//-/_}"
   declare -F "$fn" >/dev/null || die "unknown command: $cmd"
+  if [ -n "${SLICER_CDASH_GROUP:-}" ]; then
+    case "$cmd" in
+      extension-*) CDASH_DIR="$(ext_build_dir)" CDASH_SOURCE="$(ext_source_dir)" ;;
+      *) CDASH_DIR="$SLICER_SUPERBUILD_DIR" CDASH_SOURCE="$SLICER_SOURCE_DIR" ;;
+    esac
+  fi
   "$fn" "$@"
 }
 

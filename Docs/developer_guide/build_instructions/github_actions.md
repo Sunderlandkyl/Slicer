@@ -593,6 +593,27 @@ between runs through the `ExternalData_OBJECT_STORES` environment variable.
 To exclude known-failing tests without editing the workflow, set the
 `SLICER_CI_TEST_EXCLUDE` repository variable to a CTest regular expression.
 
+## Reporting to CDash
+
+A build is reported to [CDash](https://slicer.cdash.org/index.php?project=SlicerPreview)
+when it is given a group to show in: the `cdash-group` input of
+`build-application.yml` and of `extension-build.yml` (`Experimental`,
+`Nightly`, ...), which `Build` takes from its input of the same name or from
+the `SLICER_CDASH_GROUP` repository variable. Without a group, which is the
+default, nothing is submitted.
+
+What is reported is the revision, the configuration, the build with its
+errors and warnings, and the tests, each submitted as soon as it is done, so
+that a build that fails shows up to where it got. A build of Slicer is named
+`<repository>:<branch>-<platform>`; its prerequisites, when they are built,
+are a build of their own, `...-prerequisites`. A build of an extension is
+named `<extension>-<repository>:<branch>-<platform>`. The WebAssembly builds
+are not reported.
+
+The steps are the same ones, run through CTest by
+`.github/scripts/dashboard.cmake`. Not being able to submit does not fail a
+build.
+
 ## Signing and notarizing the macOS package
 
 macOS refuses to open an application that Apple has not notarized without a

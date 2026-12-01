@@ -65,6 +65,10 @@ on:
         description: "Space separated -D options added to the superbuild configuration; part of the prerequisites key"
         type: string
         default: ""
+      cdash-group:
+        description: "Report the configuration, the build and the tests to CDash, in this group; empty: not reported"
+        type: string
+        default: ""
       prerequisites-release:
         description: "Release of the calling repository that holds the prerequisites"
         type: string
@@ -269,6 +273,7 @@ jobs:
       prerequisites-release-title: ${{ inputs.prerequisites-release-title }}
       run-tests: ${{ inputs.run-tests }}
       test-exclude: ${{ inputs.test-exclude }}
+      cdash-group: ${{ inputs.cdash-group }}
       fail-on-test-failures: ${{ inputs.fail-on-test-failures }}
       archive-build-trees: ${{ inputs.archive-build-trees }}
       publish-release: ${{ inputs.publish-release }}
